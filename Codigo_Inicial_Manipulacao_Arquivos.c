@@ -1,301 +1,207 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+#include <errno.h>
 
 #define ARQUIVO_TEXTO "alunos.txt"
 #define ARQUIVO_BINARIO "alunos.dat"
+#define TAM_NOME 50
 
-/*
-    Estrutura utilizada para armazenar
-    os dados de um aluno.
-*/
-typedef struct
-{
+typedef struct {
     int ra;
-    char nome[50];
+    char nome[TAM_NOME];
     float media;
 } Aluno;
 
+static void descartarRestoDaLinha(void)
+{
+    int c;
+    while ((c = getchar()) != '\n' && c != EOF) { }
+}
 
-/* Prototipos das funcoes */
+static int lerAluno(Aluno *aluno)
+{
+    printf("Digite o RA do aluno: ");
+    if (scanf("%d", &aluno->ra) != 1) {
+        printf("RA invalido.\n");
+        descartarRestoDaLinha();
+        return 0;
+    }
+    descartarRestoDaLinha();
 
-void testarArquivo(FILE *arquivo);
-void cadastrarAlunoTexto(FILE *arquivo);
-void listarAlunosTexto(FILE *arquivo);
-void cadastrarAlunoBinario(FILE *arquivo);
-void listarAlunosBinario(FILE *arquivo);
-void exibirCaracteres(FILE *arquivo);
-void excluirArquivoTexto();
+    printf("Digite o nome completo do aluno: ");
+    if (fgets(aluno->nome, sizeof(aluno->nome), stdin) == NULL) return 0;
+    size_t tamanho = strcspn(aluno->nome, "\n");
+    if (aluno->nome[tamanho] == '\n') {
+        aluno->nome[tamanho] = '\0';
+    } else if (!feof(stdin)) {
+        descartarRestoDaLinha();
+    }
+    if (aluno->nome[0] == '\0') {
+        printf("O nome nao pode ficar vazio.\n");
+        return 0;
+    }
 
+    printf("Digite a media do aluno: ");
+    if (scanf("%f", &aluno->media) != 1) {
+        printf("Media invalida.\n");
+        descartarRestoDaLinha();
+        return 0;
+    }
+    descartarRestoDaLinha();
+    return 1;
+}
 
-typedef struct dados{
+static void testarArquivo(void)
+{
+    FILE *arquivo = fopen(ARQUIVO_TEXTO, "a");
+    if (arquivo == NULL) {
+        perror("Nao foi possivel abrir o arquivo texto");
+        return;
+    }
+    fclose(arquivo);
+    printf("Arquivo texto aberto/criado com sucesso.\n");
+}
 
-    int RA;
-    float media;
-    char nome [255];
-    
-}Dados_alunos;
+static void cadastrarAlunoTexto(void)
+{
+    Aluno aluno;
+    if (!lerAluno(&aluno)) return;
 
+    FILE *arquivo = fopen(ARQUIVO_TEXTO, "a");
+    if (arquivo == NULL) {
+        perror("Nao foi possivel abrir o arquivo texto");
+        return;
+    }
+    if (fprintf(arquivo, "Aluno_RA: %d | Aluno_nome: %s | Aluno_media: %.2f\n",
+                aluno.ra, aluno.nome, aluno.media) < 0) {
+        perror("Erro ao gravar aluno");
+    } else {
+        printf("Aluno cadastrado com sucesso.\n");
+    }
+    fclose(arquivo);
+}
 
-int main()
+static void listarAlunosTexto(void)
+{
+    FILE *arquivo = fopen(ARQUIVO_TEXTO, "r");
+    if (arquivo == NULL) {
+        perror("Nao foi possivel abrir o arquivo texto");
+        return;
+    }
+    char linha[256];
+    int encontrou = 0;
+    while (fgets(linha, sizeof(linha), arquivo) != NULL) {
+        fputs(linha, stdout);
+        encontrou = 1;
+    }
+    if (!encontrou) printf("Arquivo sem alunos cadastrados.\n");
+    fclose(arquivo);
+}
+
+static void cadastrarAlunoBinario(void)
+{
+    Aluno aluno;
+    if (!lerAluno(&aluno)) return;
+
+    /* "ab" acrescenta registros; "wb" apagaria os anteriores. */
+    FILE *arquivo = fopen(ARQUIVO_BINARIO, "ab");
+    if (arquivo == NULL) {
+        perror("Nao foi possivel abrir o arquivo binario");
+        return;
+    }
+    if (fwrite(&aluno, sizeof aluno, 1, arquivo) != 1) {
+        perror("Erro ao gravar aluno");
+    } else {
+        printf("Aluno cadastrado no arquivo binario.\n");
+    }
+    fclose(arquivo);
+}
+
+static void listarAlunosBinario(void)
+{
+    FILE *arquivo = fopen(ARQUIVO_BINARIO, "rb");
+    if (arquivo == NULL) {
+        perror("Nao foi possivel abrir o arquivo binario");
+        return;
+    }
+    Aluno aluno;
+    int encontrou = 0;
+    while (fread(&aluno, sizeof aluno, 1, arquivo) == 1) {
+        printf("Aluno_RA: %d | Aluno_nome: %s | Media: %.2f\n",
+               aluno.ra, aluno.nome, aluno.media);
+        encontrou = 1;
+    }
+    if (ferror(arquivo)) perror("Erro ao ler o arquivo binario");
+    else if (!encontrou) printf("Nenhum aluno cadastrado no arquivo binario.\n");
+    fclose(arquivo);
+}
+
+static void exibirCaracteres(void)
+{
+    FILE *arquivo = fopen(ARQUIVO_TEXTO, "r");
+    if (arquivo == NULL) {
+        perror("Nao foi possivel abrir o arquivo texto");
+        return;
+    }
+    int caractere;
+    while ((caractere = fgetc(arquivo)) != EOF) putchar(caractere);
+    if (ferror(arquivo)) perror("Erro ao ler o arquivo texto");
+    fclose(arquivo);
+    printf("\nLeitura concluida.\n");
+}
+
+static void excluirArquivos(void)
+{
+    char confirmacao;
+    printf("Confirma excluir os arquivos de alunos? (S/N): ");
+    if (scanf(" %c", &confirmacao) != 1) return;
+    descartarRestoDaLinha();
+    if (confirmacao != 'S' && confirmacao != 's') {
+        printf("Exclusao cancelada.\n");
+        return;
+    }
+    if (remove(ARQUIVO_TEXTO) == 0) printf("Arquivo texto excluido.\n");
+    else if (errno == ENOENT) printf("Arquivo texto nao existia.\n");
+    else perror("Nao foi possivel excluir o arquivo texto");
+
+    if (remove(ARQUIVO_BINARIO) == 0) printf("Arquivo binario excluido.\n");
+    else if (errno == ENOENT) printf("Arquivo binario nao existia.\n");
+    else perror("Nao foi possivel excluir o arquivo binario");
+}
+
+int main(void)
 {
     int opcao;
-
-    FILE *arquivo;
-
-    do
-    {
-        printf("\n");
-        printf("=====================================\n");
-        printf("       SISTEMA DE ARQUIVOS\n");
-        printf("=====================================\n");
-
-        printf("1 - Testar abertura do arquivo\n");
-        printf("2 - Cadastrar aluno em arquivo texto\n");
-        printf("3 - Listar alunos do arquivo texto\n");
-        printf("4 - Cadastrar aluno em arquivo binario\n");
-        printf("5 - Listar alunos do arquivo binario\n");
-        printf("6 - Exibir arquivo caractere por caractere\n");
-        printf("7 - Excluir arquivo texto\n");
-        printf("0 - Sair\n");
-
-        printf("\nOpcao: ");
-        scanf("%d", &opcao);
-
-        switch(opcao)
-        {
-            case 1:
-                testarArquivo(arquivo);
-                break;
-
-            case 2:
-                cadastrarAlunoTexto(arquivo);
-                break;
-
-            case 3:
-                listarAlunosTexto(arquivo);
-                break;
-
-            case 4:
-                cadastrarAlunoBinario(arquivo);
-                break;
-
-            case 5:
-                listarAlunosBinario(arquivo);
-                break;
-
-            case 6:
-                exibirCaracteres(arquivo);
-                break;
-
-            case 7:
-                excluirArquivoTexto();
-                break;
-
-            case 0:
-                printf("\nEncerrando o programa...\n");
-                break;
-
-            default:
-                printf("\nOpcao invalida.\n");
+    do {
+        printf("\n=====================================\n"
+               "       SISTEMA DE ARQUIVOS\n"
+               "=====================================\n"
+               "1 - Testar abertura do arquivo texto\n"
+               "2 - Cadastrar aluno em arquivo texto\n"
+               "3 - Listar alunos do arquivo texto\n"
+               "4 - Cadastrar aluno em arquivo binario\n"
+               "5 - Listar alunos do arquivo binario\n"
+               "6 - Exibir arquivo texto caractere por caractere\n"
+               "7 - Excluir arquivos de alunos\n"
+               "0 - Sair\n\nOpcao: ");
+        if (scanf("%d", &opcao) != 1) {
+            printf("Opcao invalida. Digite um numero.\n");
+            descartarRestoDaLinha();
+            continue;
         }
-
-    } while(opcao != 0);
-
+        descartarRestoDaLinha();
+        switch (opcao) {
+            case 1: testarArquivo(); break;
+            case 2: cadastrarAlunoTexto(); break;
+            case 3: listarAlunosTexto(); break;
+            case 4: cadastrarAlunoBinario(); break;
+            case 5: listarAlunosBinario(); break;
+            case 6: exibirCaracteres(); break;
+            case 7: excluirArquivos(); break;
+            case 0: printf("Encerrando o programa.\n"); break;
+            default: printf("Opcao invalida.\n");
+        }
+    } while (opcao != 0);
     return 0;
-}
-
-
-/*
-    ====================================================
-    ETAPA 1
-    Abertura do arquivo
-    ====================================================
-*/
-
-void testarArquivo(FILE *arquivo)
-{
-
-    arquivo = fopen(ARQUIVO_TEXTO, "w");
-
-    if (arquivo == NULL) {
-        printf("Erro de abrir arquivo");
-    }
-
-    printf("arquivo criado com sucesso!");
-
-    fclose(arquivo);
-}
-
-
-/*
-    ====================================================
-    ETAPA 2
-    Cadastro utilizando arquivo texto
-    ====================================================
-*/
-
-
-void cadastrarAlunoTexto(FILE *arquivo)
-{
-    Dados_alunos aluno;
-
-    arquivo = fopen(ARQUIVO_TEXTO, "a");
-
-    if (arquivo == NULL) {
-        printf("Erro de abrir arquivo");
-    }
-
-    printf("Digite o RA do Aluno:\n");
-    
-    scanf("%d",&aluno.RA);
-
-    printf("Digite o nome completo do aluno:\n");
-    scanf(" %[^\n]",aluno.nome);
-
-    printf("Digite a media do aluno:\n");
-    scanf("%f",&aluno.media);
-
-   fprintf(arquivo,"Aluno_RA: %d | Aluno_nome: %s | Aluno_media: %.2f\n", aluno.RA, aluno.nome, aluno.media);
-   fflush(arquivo);
-   fclose(arquivo);
-
-    printf("\nAluno cadastrado com sucesso\n");
-}
-
-
-/*
-    ====================================================
-    ETAPA 3
-    Leitura do arquivo texto
-    ====================================================
-*/
-
-void listarAlunosTexto(FILE *arquivo)
-{
-     arquivo = fopen(ARQUIVO_TEXTO, "r");
-
-    if (arquivo == NULL) {
-        printf("Erro de abrir arquivo");
-    }
-
-char linha [255];
-
-while(fgets(linha, sizeof(linha),arquivo)!=NULL){
-    printf("%s",linha);
-    
-}
-
-fclose(arquivo);
-
-    printf("\nLista de arquivos finalizado.\n");
-
-}
-
-
-/*
-    ====================================================
-    ETAPA 4
-    Escrita em arquivo binario
-    ====================================================
-*/
-
-void cadastrarAlunoBinario(FILE *arquivo)
-{
-
-    Dados_alunos aluno;
-
-    arquivo = fopen(ARQUIVO_BINARIO, "wb");
-
-    if (arquivo == NULL) {
-        printf("Erro de abrir arquivo");
-    }
-
-
-    printf("Digite o RA do Aluno:\n");
-    scanf("%d",&aluno.RA);
-
-    printf("Digite o nome completo do aluno:\n");
-    scanf(" %[^\n]",aluno.nome);
-
-    printf("Digite a media do aluno:\n");
-    scanf("%f",&aluno.media);
-
-    fwrite(&aluno, sizeof(aluno),1,arquivo);
-
-    fflush(arquivo);
-    fclose(arquivo);
-
-    printf("\nFuncao ainda nao implementada.\n");
-}
-
-
-/*
-    ====================================================
-    ETAPA 5
-    Leitura de arquivo binario
-    ====================================================
-*/
-
-void listarAlunosBinario(FILE *arquivo)
-{
-    Dados_alunos aluno;
-
-    arquivo = fopen(ARQUIVO_BINARIO, "rb");
-
-    if (arquivo == NULL) {
-        printf("Erro de abrir arquivo");
-    }
-
-    fread(&aluno, sizeof(aluno),1, arquivo);
-
-    printf("\nAluno_RA: %d | Aluno_nome: %s | Media: %.2f\n", aluno.RA, aluno.nome, aluno.media);
-}
-
-
-/*
-    ====================================================
-    ETAPA 6
-    Leitura caractere por caractere
-    ====================================================
-*/
-
-void exibirCaracteres(FILE *arquivo)
-{
-
-     arquivo = fopen(ARQUIVO_TEXTO, "r");
-
-    if (arquivo == NULL) {
-        printf("Erro de abrir arquivo");
-    }
-    
-    int caractere;
-
-    while((caractere = fgetc(arquivo)) != EOF){
-        putchar(caractere);
-    }
-    printf("\nListagem concluida\n");
-}
-
-
-/*
-    ====================================================
-    ETAPA 7
-    Exclusao do arquivo
-    ====================================================
-*/
-
-void excluirArquivoTexto()
-{
-
-
-    char confirmacao;
-
-    printf("Voce confirma apagar os arquivos? (S/N)\n");
-    scanf(" %c",&confirmacao);
-    if(confirmacao == 'S' || confirmacao == 's'){
-        remove(ARQUIVO_TEXTO);
-       remove(ARQUIVO_BINARIO);
-    printf("Arquivos deletados com sucesso!\n");
-    }
-
 }
