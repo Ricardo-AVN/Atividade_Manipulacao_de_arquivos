@@ -19,37 +19,16 @@ static void descartarRestoDaLinha(void)
     while ((c = getchar()) != '\n' && c != EOF) { }
 }
 
-static int lerAluno(Aluno *aluno)
+static void lerAluno(Aluno *aluno)
 {
     printf("Digite o RA do aluno: ");
-    if (scanf("%d", &aluno->ra) != 1) {
-        printf("RA invalido.\n");
-        descartarRestoDaLinha();
-        return 0;
-    }
-    descartarRestoDaLinha();
+    scanf("%d", &aluno->ra);
 
     printf("Digite o nome completo do aluno: ");
-    if (fgets(aluno->nome, sizeof(aluno->nome), stdin) == NULL) return 0;
-    size_t tamanho = strcspn(aluno->nome, "\n");
-    if (aluno->nome[tamanho] == '\n') {
-        aluno->nome[tamanho] = '\0';
-    } else if (!feof(stdin)) {
-        descartarRestoDaLinha();
-    }
-    if (aluno->nome[0] == '\0') {
-        printf("O nome nao pode ficar vazio.\n");
-        return 0;
-    }
+    scanf(" %49[^\n]", aluno->nome);
 
     printf("Digite a media do aluno: ");
-    if (scanf("%f", &aluno->media) != 1) {
-        printf("Media invalida.\n");
-        descartarRestoDaLinha();
-        return 0;
-    }
-    descartarRestoDaLinha();
-    return 1;
+    scanf("%f", &aluno->media);
 }
 
 static void testarArquivo(void)
@@ -66,7 +45,7 @@ static void testarArquivo(void)
 static void cadastrarAlunoTexto(void)
 {
     Aluno aluno;
-    if (!lerAluno(&aluno)) return;
+    lerAluno(&aluno);
 
     FILE *arquivo = fopen(ARQUIVO_TEXTO, "a");
     if (arquivo == NULL) {
@@ -102,7 +81,7 @@ static void listarAlunosTexto(void)
 static void cadastrarAlunoBinario(void)
 {
     Aluno aluno;
-    if (!lerAluno(&aluno)) return;
+    lerAluno(&aluno);
 
     /* "ab" acrescenta registros; "wb" apagaria os anteriores. */
     FILE *arquivo = fopen(ARQUIVO_BINARIO, "ab");
